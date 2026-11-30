@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Veleeza ADHD Budget Planner",
+  "short_name": "Veleeza Budget",
+  "description": "Calm, offline budgeting: Safe to Spend, paychecks, bills, debt payoff and savings. Your data stays on your device.",
+  "start_url": "./#/today",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#FFF9F5",
+  "theme_color": "#FAF6F0",
+  "categories": ["finance", "productivity"],
+  "lang": "en",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
