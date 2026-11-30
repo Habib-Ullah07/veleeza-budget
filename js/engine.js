@@ -115,12 +115,21 @@
      The verified balance is what the user's bank showed at the END of `asOf`, so it already
      includes everything dated on/before asOf. Only transactions dated after asOf and up to today
      are applied — this is what prevents double counting. Future-dated entries are ignored. */
+  /* Does this entry change the balance estimate?
+     - dated after the balance date: yes
+     - dated ON the balance date: only if the balance was typed "as of right now" (setAt) and the entry was
+       added after that moment — so a coffee added an hour after setting up is counted, but nothing twice. */
+  function countsAfterBalance(t, b) {
+    if (!b || !isISODate(b.asOf)) return false;
+    if (t.date > b.asOf) return true;
+    return t.date === b.asOf && !!b.setAt && !!t.createdAt && t.createdAt > b.setAt;
+  }
   function currentBalance(state, today) {
     var b = state.settings && state.settings.balance;
     if (!b || !isISODate(b.asOf)) return { known: false, cents: 0, applied: 0, asOf: null };
     var c = cents(b.amount), n = 0;
     (state.transactions || []).forEach(function (t) {
-      if (t.date > b.asOf && t.date <= today) { c += accountEffect(t); n++; }
+      if (countsAfterBalance(t, b) && t.date <= today) { c += accountEffect(t); n++; }
     });
     return { known: true, cents: c, applied: n, asOf: b.asOf };
   }
@@ -565,7 +574,7 @@
     cents: cents, fromCents: fromCents, round2: round2,
     isISODate: isISODate, addDays: addDays, diffDays: diffDays, monthEnd: monthEnd, monthStart: monthStart, addMonthsClamp: addMonthsClamp, monthsBetween: monthsBetween, todayISO: todayISO, ym: ym, daysInMonth: daysInMonth,
     occurrences: occurrences, periodsPerYear: periodsPerYear, primaryIncome: primaryIncome, paydays: paydays, nextPayday: nextPayday, lastPayday: lastPayday, payPeriods: payPeriods, extraPaycheckMonths: extraPaycheckMonths,
-    accountEffect: accountEffect, currentBalance: currentBalance, billOccurrences: billOccurrences, billPaidRecord: billPaidRecord, trackingStart: trackingStart,
+    accountEffect: accountEffect, countsAfterBalance: countsAfterBalance, currentBalance: currentBalance, billOccurrences: billOccurrences, billPaidRecord: billPaidRecord, trackingStart: trackingStart,
     debtBalance: debtBalance, debtDueDates: debtDueDates, debtPaidInMonth: debtPaidInMonth, simulateDebts: simulateDebts,
     fundSaved: fundSaved, fundStatus: fundStatus, safeToSpend: safeToSpend,
     spentByCategory: spentByCategory, plannedFor: plannedFor, monthSummary: monthSummary, envelopeStatus: envelopeStatus, yearSummary: yearSummary,

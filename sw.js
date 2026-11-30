@@ -1,7 +1,7 @@
 /* Veleeza ADHD Budget Planner — service worker.
    Caches the app files so it opens and works without internet. It never sees or sends budget data:
    budget data lives in IndexedDB and is not part of any network request. */
-var VERSION = '1.0.0+f1eca69e';
+var VERSION = '1.0.1+2fad0466';
 var CACHE = 'veleeza-budget-' + VERSION;
 var PRECACHE = ["./", "./css/app.css", "./fonts/dmserif.woff2", "./fonts/poppins-400.woff2", "./fonts/poppins-500.woff2", "./fonts/poppins-600.woff2", "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./index.html", "./js/app.js", "./js/db.js", "./js/engine.js", "./js/sample.js", "./manifest.webmanifest"];
 

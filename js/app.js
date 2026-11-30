@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var E = window.VEngine, S = window.VStore, SAMPLE = window.VSample;
-  var APP_VERSION = '1.0.0';
+  var APP_VERSION = '1.0.1';
   var state = null, today = E.todayISO(), demo = /[?&]demo(=1|&|$)/.test(location.search);
   var saveTimer = null, saveError = null, lastSavedAt = null, installEvt = null, swState = 'checking', swReg = null, updateReady = false;
   var ui = { month: E.ym(today), year: +today.slice(0, 4), calMonth: E.ym(today), calDay: today, savingsTab: 'goal', routineTab: 'checkin', txFilter: { q: '', type: '', cat: '', month: '', sort: 'date-desc', limit: 100 } };
@@ -252,7 +252,7 @@
       body = '<h1>Step 2 · How much is in your account?</h1><p>Look at your main spending account (checking / current account) and type what it shows right now.</p><form class="form" data-form="onb2">' +
         '<div class="fgrid"><label class="field"><span>Current balance</span><input type="number" step="0.01" inputmode="decimal" name="amount" required value="' + esc(onb.data.amount || '') + '" autofocus></label>' +
         '<label class="field"><span>As of</span><input type="date" name="asOf" required value="' + esc(onb.data.asOf || today) + '"></label></div>' +
-        '<p class="note">Anything you spend after this date, you add in the app. Anything before is already inside this number — so nothing gets counted twice.</p>' +
+        '<p class="note">From now on, add what you spend in the app. Everything before this moment is already inside this number — so nothing gets counted twice.</p>' +
         '<div class="btn-row"><button type="button" class="btn ghost" data-act="onb-back">Back</button><button class="btn">Next</button></div></form>';
     } else {
       body = '<h1>Step 3 · When do you get paid?</h1><p>This lets the app work out how long your money has to last. You can add more income later.</p><form class="form" data-form="onb3">' +
@@ -330,7 +330,7 @@
     var h = head('Safe to Spend', 'An estimate of what you can spend without touching money that is already promised.', seg);
     var PFX = { bill: 'Bill', debt: 'Minimum payment', savings: 'Savings plan (rest of this month)', setaside: 'Set-aside' };
     var groups = { bill: 'Unpaid bills', debt: 'Debt minimum payments', savings: 'Planned savings not moved yet', setaside: 'Your set-asides', buffer: 'Safety buffer' };
-    var since = 0; state.transactions.forEach(function (t) { if (bal.known && t.date > bal.asOf && t.date <= today) since += E.accountEffect(t); });
+    var since = 0; state.transactions.forEach(function (t) { if (bal.known && E.countsAfterBalance(t, state.settings.balance) && t.date <= today) since += E.accountEffect(t); });
     var rows = '<div class="breakdown">' +
       '<div class="r"><span>Bank balance on ' + fdate(bal.asOf) + '</span><span>' + (bal.known ? money(E.cents(state.settings.balance.amount)) : '—') + '</span></div>' +
       '<div class="r"><span>Entries added since then (' + bal.applied + ')</span><span>' + money(since, { sign: true }) + '</span></div>' +
@@ -344,11 +344,11 @@
       (r.known && r.safeCents > 0 ? '<p>About <b>' + money(r.perDayCents) + '</b> a day for ' + r.daysLeft + ' days.</p>' : '') +
       r.warnings.map(function (w) { return '<div class="warnbox">' + esc(w.text) + '</div>'; }).join('') + '<p class="small">This is an estimate, not a guarantee of what is in your bank. Pending card payments, fees and anything you have not added yet are not included.</p></section>';
     var setAsides = (state.settings.setAsides || []).map(function (a, i) { return '<li class="item"><div class="grow"><div class="t">' + esc(a.name) + '</div></div><span class="amt">' + money(E.cents(a.amount)) + '</span><span class="acts"><button class="btn small ghost" type="button" data-act="del-setaside" data-i="' + i + '" aria-label="Remove ' + esc(a.name) + '">' + ic('trash') + '</button></span></li>'; }).join('');
-    var side = '<section class="card"><h2>Adjust the estimate</h2><form class="form" data-form="safe-settings"><div class="fgrid"><label class="field"><span>Bank balance</span><input type="number" step="0.01" inputmode="decimal" name="amount" value="' + (state.settings.balance ? esc(state.settings.balance.amount) : '') + '" required></label><label class="field"><span>As of (end of day)</span><input type="date" name="asOf" value="' + esc(state.settings.balance ? state.settings.balance.asOf : today) + '" required></label></div>' +
+    var side = '<section class="card"><h2>Adjust the estimate</h2><form class="form" data-form="safe-settings"><div class="fgrid"><label class="field"><span>Bank balance</span><input type="number" step="0.01" inputmode="decimal" name="amount" value="' + (state.settings.balance ? esc(state.settings.balance.amount) : '') + '" required></label><label class="field"><span>As of</span><input type="date" name="asOf" value="' + esc(state.settings.balance ? state.settings.balance.asOf : today) + '" required></label></div>' +
       '<label class="field"><span>Safety buffer</span><input type="number" step="0.01" min="0" inputmode="decimal" name="buffer" value="' + esc(state.settings.buffer || 0) + '"><small>A cushion that is never counted as spendable.</small></label><button class="btn">Save</button></form><hr class="hr">' +
       '<h3>Set-asides</h3><p class="small">Money you want to keep aside that is not a bill or a savings goal (for example, a cash gift you owe).</p>' + (setAsides ? '<ul class="list">' + setAsides + '</ul>' : '') +
       '<form class="fgrid" data-form="add-setaside" style="margin-top:10px;align-items:end"><label class="field"><span>Name</span><input type="text" name="name" required></label><label class="field"><span>Amount</span><input type="number" step="0.01" min="0.01" inputmode="decimal" name="amount" required></label><button class="btn secondary">Add</button></form></section>';
-    var explain = '<details class="card soft"><summary>What exactly is included?</summary><div style="margin-top:10px"><p><b>Your balance</b> is the bank balance you typed, plus everything you added after that date (income and refunds in, spending, savings moves and debt payments out). Entries dated on or before the balance date are already inside the bank number, so they are not counted again.</p><p><b>Kept aside:</b> bills that are due before the period ends and not marked paid (including overdue ones), debt minimum payments due in that time that you have not paid this month, the rest of this month\'s planned savings, your set-asides and your safety buffer.</p><p><b>Not counted:</b> paychecks that have not arrived yet. When your pay lands, add it as income and the number goes up.</p></div></details>';
+    var explain = '<details class="card soft"><summary>What exactly is included?</summary><div style="margin-top:10px"><p><b>Your balance</b> is the bank balance you typed, plus everything you added after that date (income and refunds in, spending, savings moves and debt payments out). Entries from before you typed the balance are already inside the bank number, so they are not counted again.</p><p><b>Kept aside:</b> bills that are due before the period ends and not marked paid (including overdue ones), debt minimum payments due in that time that you have not paid this month, the rest of this month\'s planned savings, your set-asides and your safety buffer.</p><p><b>Not counted:</b> paychecks that have not arrived yet. When your pay lands, add it as income and the number goes up.</p></div></details>';
     return h + '<div class="grid"><div class="c7">' + main + '<div style="height:18px"></div><section class="card"><h2>The breakdown</h2>' + (r.known ? rows : '<p>Add your bank balance to see the breakdown.</p>') + '</section><div style="height:18px"></div>' + explain + '</div><div class="c5">' + side + '</div></div>';
   };
 
@@ -659,7 +659,7 @@
           var save = function () {
             if (t) { Object.assign(t, rec); commit('Entry updated.'); }
             else {
-              rec.id = uid(); state.transactions.push(rec);
+              rec.id = uid(); rec.createdAt = new Date().toISOString(); state.transactions.push(rec);
               commit('Added.', { undo: function () { state.transactions = state.transactions.filter(function (x) { return x.id !== rec.id; }); commit('Removed.'); } });
               if (rec.type === 'expense' && rec.categoryId) { var c = cat(rec.categoryId); if (c && c.envelope) { var e = E.envelopeStatus(state, c, E.ym(rec.date)); if (e.over) toast(c.name + ' is now ' + money(e.spentCents - e.availableCents) + ' over. That is okay — you can adjust it on the Envelopes page.'); } }
             }
@@ -675,10 +675,12 @@
         }
       });
   }
+  /* A balance dated today means "right now": remember the moment so later same-day entries are counted. */
+  function mkBalance(a, asOf) { var b = { amount: E.round2(a), asOf: asOf }; if (asOf === E.todayISO()) b.setAt = new Date().toISOString(); return b; }
   function editBalance() {
     var b = state.settings.balance || { amount: '', asOf: today };
-    modal('Update your balance', '<form class="form"><p>Type what your main spending account shows. Choose the date it is correct for.</p><div class="fgrid"><label class="field"><span>Balance</span><input type="number" step="0.01" inputmode="decimal" name="amount" required value="' + esc(b.asOf === today || !b.asOf ? b.amount : '') + '" autofocus></label><label class="field"><span>As of (end of day)</span><input type="date" name="asOf" required value="' + today + '"></label></div><p class="note">Entries dated on or before this date are treated as already included in the bank balance.</p><div class="btn-row"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn">Save balance</button></div></form>', {
-      onSubmit: function (fd) { var a = num(fd.get('amount')); if (!isFinite(a) || !E.isISODate(fd.get('asOf'))) { toast('Please enter a number and a date.'); return false; } state.settings.balance = { amount: E.round2(a), asOf: fd.get('asOf') }; if (!state.settings.trackingStart) state.settings.trackingStart = fd.get('asOf'); commit('Balance updated.'); }
+    modal('Update your balance', '<form class="form"><p>Type what your main spending account shows. Choose the date it is correct for.</p><div class="fgrid"><label class="field"><span>Balance</span><input type="number" step="0.01" inputmode="decimal" name="amount" required value="' + esc(b.asOf === today || !b.asOf ? b.amount : '') + '" autofocus></label><label class="field"><span>As of</span><input type="date" name="asOf" required value="' + today + '"></label></div><p class="note">If the date is today, entries you add from now on are counted. For an earlier date, entries dated after it are counted.</p><div class="btn-row"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn">Save balance</button></div></form>', {
+      onSubmit: function (fd) { var a = num(fd.get('amount')); if (!isFinite(a) || !E.isISODate(fd.get('asOf'))) { toast('Please enter a number and a date.'); return false; } state.settings.balance = mkBalance(a, fd.get('asOf')); if (!state.settings.trackingStart) state.settings.trackingStart = fd.get('asOf'); commit('Balance updated.'); }
     });
   }
   function incomeForm(i) {
@@ -715,7 +717,7 @@
       onSubmit: function (fd) {
         var a = num(fd.get('amount')), d = fd.get('paidOn'); if (!(a >= 0) || !E.isISODate(d)) { toast('Please check the amount and date.'); return false; }
         var tx = null;
-        if (a > 0) { tx = { id: uid(), date: d, type: 'expense', amount: E.round2(a), categoryId: b.categoryId || null, payee: b.name, method: b.autopay ? 'Autopay' : '', notes: 'Bill due ' + due, recurring: true, billId: b.id }; state.transactions.push(tx); }
+        if (a > 0) { tx = { id: uid(), createdAt: new Date().toISOString(), date: d, type: 'expense', amount: E.round2(a), categoryId: b.categoryId || null, payee: b.name, method: b.autopay ? 'Autopay' : '', notes: 'Bill due ' + due, recurring: true, billId: b.id }; state.transactions.push(tx); }
         state.billPayments.push({ billId: b.id, due: due, paidOn: d, amount: E.round2(a), txId: tx ? tx.id : null });
         commit(b.name + ' marked paid.');
       }
@@ -763,7 +765,7 @@
       '<div class="btn-row"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn">Save</button></div></form>', {
         onSubmit: function (fd) {
           var a = num(fd.get('amount')); if (!(a > 0) || !E.isISODate(fd.get('date'))) { toast('Please enter an amount and date.'); return false; }
-          var t = { id: uid(), date: fd.get('date'), amount: E.round2(a), fundId: f.id, payee: f.name, method: 'Transfer', notes: '', recurring: false };
+          var t = { id: uid(), createdAt: new Date().toISOString(), date: fd.get('date'), amount: E.round2(a), fundId: f.id, payee: f.name, method: 'Transfer', notes: '', recurring: false };
           if (!out) t.type = 'transfer'; else if (fd.get('how') === 'back') t.type = 'fund_withdraw'; else { t.type = 'expense'; t.categoryId = fd.get('categoryId') || null; t.method = 'Savings fund'; }
           if (out && E.cents(a) > st.savedCents) toast('That is more than the fund holds — it will show a negative fund balance.');
           state.transactions.push(t); commit(out ? 'Recorded.' : 'Moved to ' + f.name + '.');
@@ -773,7 +775,7 @@
   function payDebt(id) {
     var d = E.byId(state.debts, id); if (!d) return;
     modal('Record a payment — ' + d.name, '<form class="form"><div class="fgrid"><label class="field"><span>Amount</span><input type="number" step="0.01" min="0.01" inputmode="decimal" name="amount" required autofocus value="' + esc(d.minPayment) + '"></label><label class="field"><span>Date</span><input type="date" name="date" required value="' + today + '"></label></div><div class="btn-row"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn">Save payment</button></div></form>', {
-      onSubmit: function (fd) { var a = num(fd.get('amount')); if (!(a > 0) || !E.isISODate(fd.get('date'))) { toast('Please enter an amount and date.'); return false; } state.transactions.push({ id: uid(), date: fd.get('date'), type: 'debtpay', amount: E.round2(a), debtId: d.id, payee: d.name, method: 'Bank transfer', notes: '', recurring: false }); commit('Payment recorded.'); }
+      onSubmit: function (fd) { var a = num(fd.get('amount')); if (!(a > 0) || !E.isISODate(fd.get('date'))) { toast('Please enter an amount and date.'); return false; } state.transactions.push({ id: uid(), createdAt: new Date().toISOString(), date: fd.get('date'), type: 'debtpay', amount: E.round2(a), debtId: d.id, payee: d.name, method: 'Bank transfer', notes: '', recurring: false }); commit('Payment recorded.'); }
     });
   }
 
@@ -888,14 +890,14 @@
   });
   var FORMS = {
     onb1: function (fd) { onb.data.name = String(fd.get('name')).trim(); onb.data.currency = fd.get('currency'); onb.data.dateFormat = fd.get('dateFormat'); state.settings.name = onb.data.name; setCurrency(onb.data.currency); state.settings.dateFormat = onb.data.dateFormat; onb.step = 2; render(); },
-    onb2: function (fd) { var a = num(fd.get('amount')); if (!isFinite(a) || !E.isISODate(fd.get('asOf'))) { toast('Please enter your balance and a date.'); return; } onb.data.amount = a; onb.data.asOf = fd.get('asOf'); state.settings.balance = { amount: E.round2(a), asOf: fd.get('asOf') }; state.settings.trackingStart = fd.get('asOf') < today ? fd.get('asOf') : today; onb.step = 3; render(); },
+    onb2: function (fd) { var a = num(fd.get('amount')); if (!isFinite(a) || !E.isISODate(fd.get('asOf'))) { toast('Please enter your balance and a date.'); return; } onb.data.amount = a; onb.data.asOf = fd.get('asOf'); state.settings.balance = mkBalance(a, fd.get('asOf')); state.settings.trackingStart = fd.get('asOf') < today ? fd.get('asOf') : today; onb.step = 3; render(); },
     onb3: function (fd) {
       var fr = fd.get('frequency'), a = num(fd.get('amount'));
       if (fr !== 'irregular' && !E.isISODate(fd.get('anchor'))) { toast('Please pick a payday date.'); return; }
       state.income = [{ id: uid(), name: 'Paycheck', amount: isFinite(a) ? E.round2(a) : 0, frequency: fr, anchor: E.isISODate(fd.get('anchor')) ? fd.get('anchor') : today, day1: +fd.get('day1') || 1, day2: +fd.get('day2') || 15, primary: true }];
       finishOnb();
     },
-    'safe-settings': function (fd) { var a = num(fd.get('amount')); if (!isFinite(a) || !E.isISODate(fd.get('asOf'))) { toast('Please check the balance and date.'); return; } state.settings.balance = { amount: E.round2(a), asOf: fd.get('asOf') }; state.settings.buffer = Math.max(0, E.round2(num(fd.get('buffer')) || 0)); commit('Saved.'); },
+    'safe-settings': function (fd) { var a = num(fd.get('amount')); if (!isFinite(a) || !E.isISODate(fd.get('asOf'))) { toast('Please check the balance and date.'); return; } state.settings.balance = mkBalance(a, fd.get('asOf')); state.settings.buffer = Math.max(0, E.round2(num(fd.get('buffer')) || 0)); commit('Saved.'); },
     'add-setaside': function (fd) { var a = num(fd.get('amount')); if (!(a > 0)) return; state.settings.setAsides.push({ name: String(fd.get('name')).trim(), amount: E.round2(a) }); commit('Set-aside added.'); },
     'debt-extra': function (fd) { state.debtSettings.extra = Math.max(0, E.round2(num(fd.get('extra')) || 0)); commit('Plan updated.'); },
     'add-task': function (fd) { var t = String(fd.get('text')).trim(); if (!t) return; state.routine.tasks.push({ id: uid(), text: t, done: false, top: state.routine.tasks.filter(function (x) { return x.top && !x.done; }).length < 3 }); commit('Task added.'); },
