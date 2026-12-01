@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var E = window.VEngine, S = window.VStore, SAMPLE = window.VSample;
-  var APP_VERSION = '1.0.1';
+  var APP_VERSION = '1.0.2';
   var state = null, today = E.todayISO(), demo = /[?&]demo(=1|&|$)/.test(location.search);
   var saveTimer = null, saveError = null, lastSavedAt = null, installEvt = null, swState = 'checking', swReg = null, updateReady = false;
   var ui = { month: E.ym(today), year: +today.slice(0, 4), calMonth: E.ym(today), calDay: today, savingsTab: 'goal', routineTab: 'checkin', txFilter: { q: '', type: '', cat: '', month: '', sort: 'date-desc', limit: 100 } };
