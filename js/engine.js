@@ -206,7 +206,11 @@
   function debtBalance(state, debt, today) {
     var c = cents(debt.balance), since = debt.balanceDate || '0000-00-00';
     (state.transactions || []).forEach(function (t) {
-      if (t.type === 'debtpay' && t.debtId === debt.id && t.date > since && t.date <= today) c -= cents(t.amount);
+      if (t.type !== 'debtpay' || t.debtId !== debt.id || t.date > today) return;
+      /* A payment dated the same day as the balance counts only if it was entered after that balance
+         was saved (the typed balance is assumed not to include it yet). */
+      var after = t.date > since || (t.date === since && !!debt.setAt && !!t.createdAt && t.createdAt > debt.setAt);
+      if (after) c -= cents(t.amount);
     });
     return Math.max(0, c);
   }

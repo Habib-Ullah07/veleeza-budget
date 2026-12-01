@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var E = window.VEngine, S = window.VStore, SAMPLE = window.VSample;
-  var APP_VERSION = '1.0.2';
+  var APP_VERSION = '1.0.3';
   var state = null, today = E.todayISO(), demo = /[?&]demo(=1|&|$)/.test(location.search);
   var saveTimer = null, saveError = null, lastSavedAt = null, installEvt = null, swState = 'checking', swReg = null, updateReady = false;
   var ui = { month: E.ym(today), year: +today.slice(0, 4), calMonth: E.ym(today), calDay: today, savingsTab: 'goal', routineTab: 'checkin', txFilter: { q: '', type: '', cat: '', month: '', sort: 'date-desc', limit: 100 } };
@@ -299,10 +299,11 @@
       payCard = '<section class="card"><div class="card-head"><h2>This pay period</h2><a class="small" href="#/pay">Paychecks</a></div><p>' + fshort(pp.start) + ' – ' + fshort(pp.end) + ' · day ' + day + ' of ' + len + '</p>' + bar(day, len) + '<p class="small" style="margin-top:8px">Next payday: <b>' + fdate(E.nextPayday(state, today)) + '</b> (' + relDays(E.nextPayday(state, today)) + ')</p></section>';
     } else payCard = '<section class="card"><h2>Pay period</h2>' + empty('pay', 'Add a regular paycheck to see your pay period.', '<a class="btn small" href="#/pay">Add income</a>') + '</section>';
     var ms = E.monthSummary(state, E.ym(today)), spendCats = ms.categories.filter(function (c) { return c.group === 'variable' || c.group === 'fixed'; });
-    var watch = spendCats.filter(function (c) { return c.group === 'variable' && c.plannedCents > 0 && c.actualCents / c.plannedCents >= 0.8; }).sort(function (a, b) { return b.actualCents / b.plannedCents - a.actualCents / a.plannedCents; }).slice(0, 3);
+    var watch = spendCats.filter(function (c) { return c.over || (c.group === 'variable' && c.plannedCents > 0 && c.actualCents / c.plannedCents >= 0.8); }).sort(function (a, b) { return b.actualCents / b.plannedCents - a.actualCents / a.plannedCents; }).slice(0, 3);
     var monthCard = '<section class="card"><div class="card-head"><h2>' + MONTHS[+today.slice(5, 7) - 1] + ' spending</h2><a class="small" href="#/budget">Budget</a></div>' +
       '<div class="progress-row"><div class="top"><span>Spent <b>' + money(ms.spendingCents) + '</b></span><span>Plan ' + money(ms.plannedSpendCents) + '</span></div>' + bar(ms.spendingCents, ms.plannedSpendCents, ms.spendingCents > ms.plannedSpendCents) + '</div>' +
-      (watch.length ? '<p class="small" style="margin:10px 0 4px"><b>Worth a look:</b></p>' + watch.map(function (c) { return '<div class="progress-row"><div class="top"><span>' + esc(c.name) + '</span><span>' + (c.over ? 'Over by ' + money(c.actualCents - c.plannedCents) : money(c.remainingCents) + ' left') + '</span></div>' + bar(c.actualCents, c.plannedCents, c.over) + '</div>'; }).join('') : (ms.plannedSpendCents ? '<p class="small">Every category is comfortably inside its plan.</p>' : '<p class="small">Set monthly amounts on the Budget page to see progress.</p>')) + '</section>';
+      (watch.length ? '<p class="small" style="margin:10px 0 4px"><b>Worth a look:</b></p>' + watch.map(function (c) { return '<div class="progress-row"><div class="top"><span>' + esc(c.name) + '</span><span>' + (c.over ? 'Over by ' + money(c.actualCents - c.plannedCents) : money(c.remainingCents) + ' left') + '</span></div>' + bar(c.actualCents, c.plannedCents, c.over) + '</div>'; }).join('') : (ms.plannedSpendCents ? '' : '<p class="small">Set monthly amounts on the Budget page to see progress.</p>')) +
+      (ms.uncategorizedCents > 0 ? '<p class="small" style="margin-top:8px"><b>' + money(ms.uncategorizedCents) + '</b> of spending this month has no category, so it is not in any plan. <a href="#/spend">Give it a category</a>.</p>' : (!watch.length && ms.plannedSpendCents ? '<p class="small">Every category is comfortably inside its plan.</p>' : '')) + '</section>';
     var funds = state.funds.map(function (f) { return { f: f, s: E.fundStatus(state, f, today) }; });
     var saved = funds.reduce(function (t, x) { return t + x.s.savedCents; }, 0), target = funds.reduce(function (t, x) { return t + x.s.targetCents; }, 0);
     var saveCard = '<section class="card"><div class="card-head"><h2>Savings</h2><a class="small" href="#/savings">All funds</a></div>' +
@@ -740,6 +741,7 @@
           var bal = num(fd.get('balance')), mp = num(fd.get('minPayment')), aprRaw = String(fd.get('apr')).trim();
           if (!(bal >= 0) || !(mp >= 0) || !E.isISODate(fd.get('balanceDate'))) { toast('Please check the numbers and date.'); return false; }
           var rec = { name: String(fd.get('name')).trim(), balance: E.round2(bal), apr: aprRaw === '' ? '' : Math.max(0, num(aprRaw) || 0), minPayment: E.round2(mp), dueDay: fd.get('dueDay') ? Math.min(31, Math.max(1, +fd.get('dueDay'))) : '', balanceDate: fd.get('balanceDate') };
+          if (!d.id || E.round2(num(d.balance)) !== rec.balance || d.balanceDate !== rec.balanceDate) rec.setAt = new Date().toISOString();
           if (d.id) Object.assign(E.byId(state.debts, d.id), rec); else { rec.id = uid(); state.debts.push(rec); }
           commit('Debt saved.');
         }
